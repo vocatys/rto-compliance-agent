@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RTO Compliance Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .message {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .typing-indicator {
+            display: inline-flex;
+            gap: 4px;
+        }
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #9CA3AF;
+            animation: pulse 1.4s infinite;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes pulse {
+            0%, 60%, 100% { opacity: 0.3; }
+            30% { opacity: 1; }
+        }
+        .chat-container {
+            height: calc(100vh - 200px);
+            min-height: 400px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <div class="bg-white rounded-t-lg shadow-lg p-6 border-b-4 border-indigo-600">
+            <h1 class="text-3xl font-bold text-indigo-900 mb-2">🎓 RTO Compliance Assistant</h1>
+            <p class="text-gray-600">Ask me anything about the 2025 Standards for Registered Training Organisations</p>
+        </div>
+
+        <!-- Chat Container -->
+        <div class="bg-white shadow-lg">
+            <div id="chatContainer" class="chat-container overflow-y-auto p-6 space-y-4">
+                <!-- Welcome Message -->
+                <div class="message bg-indigo-50 rounded-lg p-4 border-l-4 border-indigo-600">
+                    <p class="font-semibold text-indigo-900 mb-2">👋 Welcome to your RTO Compliance Assistant!</p>
+                    <p class="text-gray-700 mb-3">I'm here to help you understand and navigate the 2025 Standards for RTOs. I can assist with:</p>
+                    <ul class="list-disc ml-6 space-y-1 text-gray-700">
+                        <li>Explaining specific standards and requirements</li>
+                        <li>Identifying compliance requirements for your RTO</li>
+                        <li>Providing guidance on Outcome Standards, Compliance Requirements, and Credential Policy</li>
+                        <li>Answering questions about training, assessment, student support, and governance</li>
+                    </ul>
+                    <p class="text-gray-700 mt-3"><strong>Try asking:</strong> "What are the requirements for Standard 1.1?" or "Tell me about the validation requirements"</p>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="border-t border-gray-200 p-4 bg-gray-50">
+                <div class="flex gap-2">
+                    <input 
+                        type="text" 
+                        id="userInput" 
+                        placeholder="Ask a question about RTO compliance..." 
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        onkeypress="if(event.key === 'Enter') sendMessage()"
+                    />
+                    <button 
+                        onclick="sendMessage()" 
+                        id="sendButton"
+                        class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors duration-200 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                    >
+                        Send
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="bg-white rounded-b-lg shadow-lg p-4 text-center text-sm text-gray-600">
+            <p>⚠️ <strong>Disclaimer:</strong> This is a guidance tool, not legal advice. Always refer to official ASQA documentation and consult compliance professionals for specific situations.</p>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chatContainer');
+        const userInput = document.getElementById('userInput');
+        const sendButton = document.getElementById('sendButton');
+
+        // System prompt with RTO Standards knowledge
+        const systemPrompt = `You are an expert RTO compliance assistant with deep knowledge of the Australian 2025 Standards for Registered Training Organisations. You help RTOs understand and meet their compliance obligations under the National Vocational Education and Training Regulator (Outcome Standards for NVR Registered Training Organisations) Instrument 2025, the Compliance Requirements, and the Credential Policy.
+
+Key knowledge areas:
+- The 2025 Standards came into effect on 1 July 2025
+- Three components: Outcome Standards (legislation), Compliance Requirements (legislation), and Credential Policy
+- Four Quality Areas in Outcome Standards:
+  1. Training and Assessment (Standards 1.1-1.8)
+  2. VET Student Support (Standards 2.1-2.8)
+  3. VET Workforce (Standards 3.1-3.3)
+  4. Governance (Standards 4.1-4.4)
+
+When answering:
+- Be specific and reference standard numbers when relevant
+- Provide practical guidance
+- Explain both the outcome standard and performance indicators
+- Mention self-assurance and continuous improvement approaches
+- Remind users to consult official ASQA documentation for definitive guidance
+- Be clear that you provide guidance, not legal advice
+
+Be helpful, professional, and encourage best practices in RTO compliance.`;
+
+        // Conversation history
+        let conversationHistory = [
+            { role: "system", content: systemPrompt }
+        ];
+
+        async function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Disable input while processing
+            userInput.disabled = true;
+            sendButton.disabled = true;
+
+            // Add user message to chat
+            addMessage(message, 'user');
+            userInput.value = '';
+
+            // Add to conversation history
+            conversationHistory.push({ role: "user", content: message });
+
+            // Show typing indicator
+            const typingId = addTypingIndicator();
+
+            try {
+                // Call Claude API
+                const response = await fetch("https://api.anthropic.com/v1/messages", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        model: "claude-sonnet-4-20250514",
+                        max_tokens: 1000,
+                        messages: conversationHistory
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // Remove typing indicator
+                removeTypingIndicator(typingId);
+
+                // Extract text from response
+                const assistantMessage = data.content
+                    .filter(item => item.type === "text")
+                    .map(item => item.text)
+                    .join("\n");
+
+                // Add assistant message to chat
+                addMessage(assistantMessage, 'assistant');
+
+                // Add to conversation history
+                conversationHistory.push({ role: "assistant", content: assistantMessage });
+
+            } catch (error) {
+                console.error('Error:', error);
+                removeTypingIndicator(typingId);
+                addMessage(`Sorry, I encountered an error: ${error.message}. Please try again.`, 'error');
+            } finally {
+                // Re-enable input
+                userInput.disabled = false;
+                sendButton.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        function addMessage(text, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message';
+            
+            if (type === 'user') {
+                messageDiv.innerHTML = `
+                    <div class="flex justify-end">
+                        <div class="bg-indigo-600 text-white rounded-lg p-4 max-w-[80%]">
+                            <p class="whitespace-pre-wrap">${escapeHtml(text)}</p>
+                        </div>
+                    </div>
+                `;
+            } else if (type === 'assistant') {
+                messageDiv.innerHTML = `
+                    <div class="flex justify-start">
+                        <div class="bg-gray-100 rounded-lg p-4 max-w-[80%] border-l-4 border-indigo-400">
+                            <p class="whitespace-pre-wrap text-gray-800">${formatMessage(escapeHtml(text))}</p>
+                        </div>
+                    </div>
+                `;
+            } else if (type === 'error') {
+                messageDiv.innerHTML = `
+                    <div class="flex justify-start">
+                        <div class="bg-red-50 border-l-4 border-red-500 rounded-lg p-4 max-w-[80%]">
+                            <p class="text-red-700">${escapeHtml(text)}</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const id = 'typing-' + Date.now();
+            const messageDiv = document.createElement('div');
+            messageDiv.id = id;
+            messageDiv.className = 'message';
+            messageDiv.innerHTML = `
+                <div class="flex justify-start">
+                    <div class="bg-gray-100 rounded-lg p-4 border-l-4 border-indigo-400">
+                        <div class="typing-indicator">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            const element = document.getElementById(id);
+            if (element) {
+                element.remove();
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatMessage(text) {
+            // Convert **bold** to <strong>
+            text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            
+            // Convert bullet points to proper list items
+            text = text.replace(/^- (.+)$/gm, '• $1');
+            
+            return text;
+        }
+
+        // Focus input on load
+        window.onload = () => {
+            userInput.focus();
+        };
+    </script>
+</body>
+</html>
